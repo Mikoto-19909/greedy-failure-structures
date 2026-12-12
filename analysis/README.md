@@ -1,5 +1,12 @@
 # Research analysis
 
+The [R5 study](r5_structure_report.zh-CN.md) gives the [attainable final gaps at
+fixed first-step loss](r5_frontier_theorem.zh-CN.md), the [required order of
+intersections](r5_intersection_proofs.zh-CN.md), and [budget and packing
+proofs](r5_budget_proofs.zh-CN.md). The [combined PDF](../output/pdf/r5_structure_report.zh-CN.pdf)
+and [offline explorer](../docs/r5_structure_explorer.zh-CN.html) include a fixed-degree
+counterexample from an R3 endpoint. The analysis adds no confirmation samples.
+
 For local-only outputs, supplemental audits and retired worktree archives, use
 the [historical reports and evidence index](historical_evidence.zh-CN.md).
 It distinguishes local access from evidence available in Git history or frozen snapshots.

@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>六次交换之后 · Maximum Coverage</title>
+<style>
+:root{--paper:#f7f6ef;--fg:#172f2b;--ink:#0b5144;--dim:#546862;--line:#cbd4c8;--pale:#e8eee4;--accent:#af421b;--hot:#f6e5d9;--white:#fffefa;--mono:Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}body{margin:0;color:var(--fg);font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;background:var(--paper);line-height:1.6}header,main,footer{max-width:1140px;margin:auto;padding:0 32px}
+header{display:flex;justify-content:space-between;align-items:center;height:66px;border-bottom:1px solid var(--line);font-size:12px;letter-spacing:.11em;font-weight:700;color:var(--ink)}
+header span:before{display:inline-block;content:"";width:10px;height:10px;border:2px solid var(--ink);border-radius:50%;box-shadow:5px 0 0 -2px var(--paper),5px 0 0 var(--ink);margin-right:15px;vertical-align:-2px}
+a{color:var(--ink);text-underline-offset:4px}nav,.actions,.modes,.labbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}nav{margin:26px 0 0;gap:16px;border-bottom:1px solid var(--line)}button,select{cursor:pointer;border:1px solid #a6b7ae;padding:8px 14px;font:inherit;font-size:14px;line-height:1.5;color:var(--ink);background:var(--white);border-radius:5px}button:hover,select:hover{background:#f0f4ec}button:disabled{cursor:default;opacity:.4}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ee983c;outline-offset:2px}
+nav button{padding:10px 0 12px;border:0;border-bottom:3px solid transparent;background:none;border-radius:0;color:var(--dim);font-weight:600}nav button[aria-pressed=true]{border-color:var(--ink);color:var(--ink)}nav b{font:14px var(--mono);margin-right:9px}
+h1{font:bold clamp(27px,3.35vw,42px)/1.36 "Songti SC",SimSun,serif;margin:24px 0 8px;letter-spacing:.01em}p{margin:6px 0 12px}h2{font-size:18px;margin:0}small,.small{color:var(--dim);font-size:13px}strong{color:var(--ink)}.lede{color:var(--dim);font-size:15px;max-width:940px;margin-bottom:20px}
+.lab{background:var(--white);border:1px solid #bac9bd;border-radius:9px;overflow:hidden}.labbar{padding:15px 21px;border-bottom:1px solid var(--line);justify-content:space-between}.modes button[aria-pressed=true],.primary{color:white;background:var(--ink);border-color:var(--ink)}.primary:hover{background:#126354}.modes button{width:36px;padding:6px 0;font-family:var(--mono)}
+.compare{display:grid;grid-template-columns:1fr 1fr}.compare>article{padding:21px 25px 16px;min-width:0}.compare>article+article{border-left:1px solid var(--line)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.stamp{font-size:13px;padding:4px 10px;background:var(--pale);color:var(--ink);font-weight:600;border-radius:3px}.bad{color:var(--accent);background:var(--hot)}.mono,code,.number{font-family:var(--mono);font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;height:auto}svg text{font-family:var(--mono);text-anchor:middle}svg .edge{stroke:#849a90;stroke-width:2.2;stroke-dasharray:5 5}svg .matched{stroke:var(--ink);stroke-width:5;stroke-linecap:round}svg .edge-label{fill:var(--dim);font-size:15px;paint-order:stroke;stroke:var(--white);stroke-width:6px;stroke-linejoin:round}svg .node{fill:var(--white);stroke:#607c72;stroke-width:1.7}svg .hit{fill:var(--ink);stroke:var(--ink)}
+.figdesc{color:var(--dim);font-size:14px;min-height:43px}.nums{display:grid;grid-template-columns:repeat(4,1fr);padding:11px 0 6px;border-top:1px solid var(--line);gap:4px}.nums span{display:block;font-size:12px;color:var(--dim)}.nums b{display:block;font:600 24px/1.4 var(--mono);color:var(--ink)}.nums .loss{color:var(--accent)}
+.callout{background:var(--pale);padding:17px 23px;font-size:14px;line-height:1.8}.callout b{color:var(--ink)}.detail{padding:18px 24px;border-top:1px solid var(--line)}summary{cursor:pointer;color:var(--ink);font-size:14px;font-weight:600}table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}th,td{padding:7px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--dim);font-weight:500}td{font-family:var(--mono)}tr.changed td{background:#f9eee2}td small{font-family:"Microsoft YaHei",sans-serif}
+.info{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin:18px 0 26px;font-size:14px}.info p{margin:0}.content{padding:23px}.plots{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(200px,1fr);gap:32px;margin-bottom:20px}.chart{border-bottom:1px solid var(--line);display:flex;align-items:end;margin-top:12px;height:192px;gap:3px}.bar{position:relative;height:100%;display:flex;justify-content:flex-end;flex-direction:column;align-items:stretch;width:100%;min-width:0;padding:0 2px;border:0;border-radius:4px;background:none;color:var(--dim)}.bar[aria-pressed=true]{background:#e6ebdf}.bar span{display:block}.bar .gap{background:var(--accent)}.bar .late{background:#478777}.bar b{font:15px/1.8 var(--mono);font-weight:600}.bar em{position:absolute;bottom:-26px;left:0;width:100%;font:14px var(--mono);font-style:normal}.legend{display:flex;gap:17px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin:35px 0 10px}.legend span:before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;background:#478777}.legend span:first-child:before{background:var(--accent)}
+.controlgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}.controlgrid select{display:block;width:100%;margin-top:5px;font:16px var(--mono)}.controlgrid label{color:var(--dim);font-size:13px}
+#choices{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.result{font-size:17px;font-weight:600;padding:14px 0}.rule{font:16px/1.8 var(--mono);overflow-wrap:anywhere}.prose{font-size:15px;color:var(--dim)}
+.foot{border-top:1px solid var(--line);margin-top:26px;padding:16px 0 24px;font-size:12px;color:var(--dim)}
+@media(max-width:780px){header,main,footer{padding:0 15px}header{height:52px;font-size:10px;letter-spacing:.055em}nav{gap:13px;margin-top:9px}nav b{display:none}nav button{font-size:13px}h1{margin-top:18px}
+.compare,.plots,.info{grid-template-columns:1fr;gap:12px}.compare>article{padding:13px 15px 10px}.compare>article+article{border-left:0;border-top:1px solid var(--line)}.labbar,.content,.detail,.callout{padding:14px}.figdesc{min-height:0}.modes{gap:5px}.modes button{width:32px}.actions{gap:6px}.actions button{padding:7px 11px}.controlgrid{grid-template-columns:repeat(3,1fr);gap:10px}.chart{height:150px}.bar{padding:0 1px}td,th{font-size:12px;padding:5px}.nums b{font-size:22px}select{max-width:100%}.actionline{width:100%}.lede{font-size:14px}.rule{font-size:14px}}
+h1{text-wrap:balance}.foot a{display:inline-block}[hidden]{display:none!important}
+</style>
+<header><span>MAXIMUM COVERAGE　/　R5</span><a href="../analysis/r5_structure_report.zh-CN.md">研究报告 ↗</a></header>
+<main>
+<nav aria-label="研究例子"><button data-page="0" aria-pressed="true"><b>01</b>保度交换</button><button data-page="1" aria-pressed="false"><b>02</b>预算曲线</button><button data-page="2" aria-pressed="false"><b>03</b>构造见证</button></nav>
+<section id="page0">
+<h1>相同的两两交集，为什么少盖一个点？</h1>
+<p class="lede">原始端点取自 R3 的 r0234 非减方向第 2 条链。对照图从它出发做六次保度交换。固定先选 S0 和 S3，剩下四个点、两个名额。能否找到两条不相交的边，决定了能否全部覆盖。</p>
+<div class="lab">
+<div class="labbar"><div class="modes" id="pos" aria-label="已完成的交换数"></div><div class="actions"><button id="restart">还原</button><button id="prev">上一步</button><button id="next">下一步</button><button class="primary" id="play">自动重放</button></div></div>
+<div class="compare"><article id="original"></article><article id="current"></article></div>
+<div class="callout" id="sentence" aria-live="polite"></div>
+<details class="detail" id="raw"><summary>查看 12 行集合、变化的元素和最优见证</summary><div id="matrix"></div></details>
+</div>
+<div class="info"><p><strong>图怎么读</strong>　点是尚未覆盖的元素，边代表一行能同时覆盖的两个点。实线是一个最大匹配，虚线是未选的边。单点行不画边。S 后数字为从零开始的行索引。</p><p><strong>为什么要核算 O₁</strong>　这幅图只固定了前两步。页面另行穷举所有 495 个四行选择，并单独检查含 S0 的 165 个选择。交换后的图是构造例，不计入原实验。</p></div>
+</section>
+<section id="page1" hidden>
+<h1>把预算加一，损失会一直缩小吗？</h1>
+<p class="lede">点选一个预算，比较相同的 Greedy 顺序和每个预算自己的精确最优值。柱高是少覆盖的元素个数。</p>
+<div class="lab">
+<div class="labbar"><select id="case" aria-label="选择预算例子"></select><div class="actions"><button id="dec">减少名额</button><button id="inc">增加名额</button></div></div>
+<div class="content"><div class="plots"><div><div id="chart" class="chart" aria-label="按预算的绝对损失"></div><div class="legend"><span>首步损失 O − O₁</span><span>后续损失 O₁ − G</span></div></div><div id="cursor" aria-live="polite"></div></div></div>
+<div class="callout" id="caseNote"></div>
+<details class="detail"><summary>查看集合和全预算数值</summary><div id="curveRows"></div></details>
+</div>
+</section>
+<section id="page2" hidden>
+<h1>指定首步损失，构造最终差距</h1>
+<p class="lede">选择一组参数。页面按联合可达区间构造等长集合，再独立枚举所有 k 行选择。这里展示有效并集 B = O 的版本，可允许重复行。</p>
+<div class="lab">
+<div class="content">
+<div class="controlgrid">
+<label>预算 k<select id="k"></select></label><label>行长 d<select id="d"></select></label><label>最优 O<select id="o"></select></label><label>首步损失 ℓ<select id="ell"></select></label><label>最终损失 D<select id="delta"></select></label>
+</div>
+<div class="result" id="answer" aria-live="polite"></div>
+<div class="nums" id="numbers"></div><div class="prose" id="traces"></div>
+<div id="witnessRows"></div>
+<div class="actions"><button class="primary" id="download">导出实例 JSON</button><button id="defaults">恢复示例</button></div></div>
+<div class="callout"><b>递推怎样限制后续损失</b><div class="rule">R₁ = O − d　 Rₜ₊₁ = Rₜ − max(⌈Rₜ/k⌉, ⌈(Rₜ−ℓ)/(k−1)⌉)</div>每步至少要获得两个平均边际界中的较大值。Rₖ 是最终损失的最大可达值。导出的文件可由仓库 replay 命令读取。</div>
+</div>
+</section>
+</main>
+<footer><div class="foot">所有计算均在本页离线完成。固定同分取低索引。　<a href="../analysis/r5_frontier_theorem.zh-CN.md">联合界证明</a>　<a href="../analysis/r5_budget_proofs.zh-CN.md">预算定理</a>　<a href="../analysis/r5_intersection_proofs.zh-CN.md">交集信息定理</a></div></footer>
+<script>
+"use strict";
+const input={"wit":{"key":["r3-confirm-r0234","1","1"],"source":[[8,9,11],[0,5,8],[1,10,11],[3,5,6],[5,6,10],[0,1,6],[3,8,10],[8,9,11],[0,2,11],[0,5,9],[2,8,9],[8,9,11]],"switches":[[5,6,1,10],[5,6,6,3],[6,8,8,2],[6,8,1,11],[6,9,6,5],[8,9,8,9]],"alternative":[[8,9,11],[0,5,8],[1,10,11],[3,5,6],[5,6,10],[0,3,10],[2,5,11],[8,9,11],[0,1,9],[0,6,8],[2,8,9],[8,9,11]]},"small":[[0,1,2],[1,4,5],[0,7,8],[0,3,4],[0,5,6]],"osc":[[0,3,6],[0,1,2],[3,4,5],[7,8,9],[10,11,12],[7,10,13],[8,10,14],[9,10,15],[16,17,18],[19,20,21],[16,19,22],[17,19,23],[18,19,24],[0,10,11],[11,19,20]],"r3p":[[[0,1,4],[2,3,4],[0,2,5],[1,3,4],[0,3,6],[1,2,4],[7,8,9],[4,5,7],[4,5,8],[4,5,9],[4,7,10],[4,7,11]],[[0,1,4],[2,3,4],[0,2,5],[1,3,4],[1,2,6],[0,3,4],[7,8,9],[4,5,7],[4,5,8],[4,5,9],[4,7,10],[4,7,11]]],"r2":[[4,5,11],[1,4,9],[0,5,9],[7,8,9],[4,6,11],[4,5,7],[2,6,11],[5,9,10],[0,10,11],[3,4,6],[0,5,11],[3,5,9]]};
+
+const $=id=>document.getElementById(id), seq=n=>Array.from({length:n},(_,i)=>i);
+const ord=(x,y)=>x-y, same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const names=ids=>ids.map(i=>'S'+i).join(' → '), fmt=s=>'{'+s.join(', ')+'}';
+function bits(x){let n=0;while(x){n++;x&=x-1}return n}
+function solve(rows) {
+  const masks=rows.map(r=>r.reduce((m,v)=>m|(1<<v),0));
+  const m=rows.length, order=[], scores=[0], R=[0], O=seq(m+1).fill(-1), F=[-1], wit=[], forced=[];
+  let covered=0, used=0;
+  for(let t=0;t<m;t++){
+    let best=-1, win=-1;
+    masks.forEach((x,i)=>{
+      const gain=bits(x&~covered);
+      if(!(used&(1<<i))&&gain>best){best=gain;win=i}
+    });
+    order.push(win); covered|=masks[win];used|=1<<win;
+    scores.push(bits(covered));R.push(used);
+  }
+  // Enumerate every index subset. Keep a consistent representative for each cardinality.
+  const unions=new Uint32Array(1<<m), table=seq(m+1).map(()=>[]);
+  for(let x=0;x<1<<m;x++){
+    if(x)unions[x]=unions[x&(x-1)]|masks[31-Math.clz32(x&-x)];
+    const n=bits(x),v=bits(unions[x]);
+    table[n].push(x);
+    if(v>O[n]){O[n]=v;wit[n]=x}
+    if((x&1)&&v>(F[n]??-1)){F[n]=v;forced[n]=x}
+  }
+  const idx=x=>seq(m).filter(i=>x&(1<<i));
+  const opt=(k,t)=>table[k].reduce((z,x)=>(x&R[t])===R[t]?Math.max(z,bits(unions[x])):z,-1);
+  return {rows,order,scores,O,F,idx,wit,forced,opt};
+}
+const states=[input.wit.source];
+input.wit.switches.forEach(([i,j,x,y])=>{
+  const r=states.at(-1).map(s=>s.slice());
+  if(!r[i].includes(x)||r[i].includes(y)||!r[j].includes(y)||r[j].includes(x))throw Error("交换不合法");
+  r[i][r[i].indexOf(x)]=y;r[j][r[j].indexOf(y)]=x;r[i].sort(ord);r[j].sort(ord);
+  states.push(r);
+});
+if(!same(states[6],input.wit.alternative))throw Error("见证不符");
+const traces=states.map(solve);
+function matrix(r){return r.flatMap((a,i)=>r.slice(i+1).map(b=>a.filter(x=>b.includes(x)).length))}
+function strip(data) {
+  return data.map(([name,v,bad])=>'<div><span>'+name+'</span><b class="'+(bad?'loss':'')+'">'+v+'</b></div>').join('');
+}
+function graph(d) {
+  const prefix=new Set([...d.rows[0],...d.rows[3]]);
+  const nodes=[...new Set(d.rows.flat())].filter(x=>!prefix.has(x)).sort(ord);
+  const edges=d.rows.map((s,id)=>({id,v:s.filter(x=>!prefix.has(x))})).filter(e=>e.v.length===2);
+  const nbr=Object.fromEntries(nodes.map(x=>[x,[]]));
+  edges.forEach(({v:[a,b]})=>{nbr[a].push(b);nbr[b].push(a)});
+  let hit=[edges[0].id];
+  for(const e of edges)for(const f of edges)if(e.id<f.id&&e.v.every(x=>!f.v.includes(x)))hit=[e.id,f.id];
+  const xy={};
+  if(hit.length===2) {
+    let prev=null, v=nodes.find(x=>nbr[x].length===1);
+    for(let i=0;i<4;i++){
+      xy[v]=[43+i*112,97];const next=nbr[v].find(u=>u!==prev);prev=v;v=next;
+    }
+  } else {
+    const places=[[53,148],[157,36],[261,148]];
+    for(const v of nodes)xy[v]=nbr[v].length?places.shift():[363,104];
+  }
+  let drawing='<svg viewBox="0 0 422 194" role="img" aria-label="剩余四点的边 '+edges.map(e=>'S'+e.id+' 连接 '+e.v.join(' 和 ')).join('，')+'">';
+  for(const {id,v:[a,b]} of edges){
+    const [x,y]=xy[a],[u,v]=xy[b],selected=hit.includes(id);
+    drawing+='<line data-edge="s'+id+'" class="'+(selected?'matched':'edge')+'" x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'"/>';
+    drawing+='<text class="edge-label" x="'+(x+u)/2+'" y="'+((y+v)/2-(y===v?12:5))+'">S'+id+'</text>';
+  }
+  for(const v of nodes){
+    const [x,y]=xy[v], selected=edges.some(e=>hit.includes(e.id)&&e.v.includes(v));
+    drawing+='<circle class="node '+(selected?'hit':'')+'" cx="'+x+'" cy="'+y+'" r="20"/><text x="'+x+'" y="'+(y+6)+'" font-size="18" fill="'+(selected?'white':'#172f2b')+'">'+v+'</text>';
+    if(!nbr[v].length)drawing+='<text x="'+x+'" y="'+(y+46)+'" font-size="13" fill="#af421b">仅能单取</text>';
+  }
+  const label=hit.length===2?'路径 · 两条不交边':'三角形 · 仅一条匹配边';
+  return {drawing:drawing+'</svg>',label,hit};
+}
+function panel(t,title){
+  const d=traces[t], {drawing,label,hit}=graph(d);
+  return '<div class="row"><h2>'+title+'</h2><span class="stamp '+(hit.length===1?'bad':'')+'">'+label+'</span></div>'+drawing+
+    '<p class="figdesc">Greedy　<span class="mono">'+names(d.order.slice(0,4))+'</span><br>实线匹配　'+hit.map(x=>'S'+x).join('、')+'　·　'+(hit.length===1?'剩余至多再取 3 点':'剩余可取 4 点')+'</p>'+
+    '<div class="nums">'+strip([['全局 O',d.O[4]],['保留首步 O₁',d.F[4],d.F[4]<d.O[4]],['保留两步 O₂',d.opt(4,2)],['终点 G',d.scores[4],d.scores[4]<d.O[4]]])+'</div>';
+}
+let step=6, timer=null;
+function pause(){clearInterval(timer);timer=null;$('play').textContent='自动重放'}
+function showStep(t) {
+  step=t;const d=traces[t],base=traces[0], gm=matrix(base.rows);
+  $('prev').disabled=t===0;$('next').disabled=t===6;
+  document.querySelectorAll('#pos button').forEach((x,i)=>x.setAttribute('aria-pressed',i===t));
+  $('current').innerHTML=panel(t,'已交换 '+t+' 次');
+  const count=matrix(d.rows).filter((v,i)=>gm[i]!==v).length;
+  const triple=d.rows[0].filter(x=>d.rows[2].includes(x)&&d.rows[6].includes(x)).length;
+  let action='原始端点';
+  if(t){const [i,j,x,y]=input.wit.switches[t-1];action='S'+i+' 交出 '+x+'，与 S'+j+' 的 '+y+' 互换'}
+  const reason=d.F[4]<d.O[4]?'首步后已经无法覆盖 10 点。':d.scores[4]<d.O[4]?'首步仍安全，第三步选中路径中间的边，失去最优。':'首步安全，Greedy 最终也覆盖 10 点。';
+  $('sentence').innerHTML='<b>'+action+'。</b> '+reason+'<br>逐行和逐列的度保持不变，E₀ = 13。与原图相比，66 个行对中有 <b>'+count+'</b> 对交集大小发生变化。三重交集 |S0 ∩ S2 ∩ S6| = <b>'+triple+'</b>。';
+  $('matrix').innerHTML='<table><thead><tr><th>行</th><th>原始</th><th>当前</th><th>扣除 S0、S3</th></tr></thead><tbody>'+
+    d.rows.map((s,i)=>'<tr class="'+(same(base.rows[i],s)?'':'changed')+'"><td>S'+i+'</td><td>'+fmt(base.rows[i])+'</td><td>'+fmt(s)+'</td><td>'+fmt(s.filter(v=>!d.rows[0].includes(v)&&!d.rows[3].includes(v)))+'</td></tr>').join('')+
+    '</tbody></table><p class="small">当前全局最优索引组 '+fmt(d.idx(d.wit[4]))+'，强制 S0 的最好索引组 '+fmt(d.idx(d.forced[4]))+'。两者各列出一组见证。</p>';
+}
+$('original').innerHTML=panel(0,'原始端点');
+for(let i=0;i<=6;i++){
+  const btn=document.createElement('button');btn.textContent=i;btn.setAttribute('aria-label','交换 '+i+' 次');
+  btn.onclick=()=>{pause();showStep(i)};$('pos').append(btn);
+}
+$('prev').onclick=()=>{pause();showStep(step-1)};
+$('next').onclick=()=>{pause();showStep(step+1)};
+$('restart').onclick=()=>{pause();showStep(0)};
+$('play').onclick=()=>{
+  if(timer!==null){pause();return}
+  if(step===6)showStep(0);$('play').textContent='暂停';
+  timer=setInterval(()=>{showStep(step+1);if(step===6)pause()},1500);
+};
+showStep(6);
+
+const cases=[
+ ['最小例 · 5 行 9 点',input.small,2,'预算 2 时强制首选少 1 点，预算 3 追平。预算 4 时强制首选仍可最优，却因后续选到桥接行而失分。'],
+ ['原始 R2 · n12-d3-r0002',input.r2,3,'这张历史原图在预算 3、5 时失效。预算 4 时，原来的首选又能进入最优解。曲线取遍全部预算。'],
+ ['首步反复失效 · q = 2',input.osc,6,'首步失效预算为 6、8、10。终点正损失仅有两段。增加构造中的重复块数，可以让首步交替的次数继续增长。'],
+ ['同交集配对 · 甲',input.r3p[0],4,'比较甲、乙在预算 4 的柱子。甲的首步可以保留最优，损失发生在后续。'],
+ ['同交集配对 · 乙',input.r3p[1],4,'预算为 4 时，乙在首步就丢失 1 点。两图的行交集矩阵相同，Greedy 每一步看到的全部增益也都相同。'],
+ ['列度上限为 4 · 甲',[[0,1,2],[0,3,4],[0,5,6],[7,8,9],[0,1,3],[1,4,7],[1,5,7],[2,3,8],[2,8,10],[2,8,11],[4,5,7],[4,5,9]],4,'在预算 4 时，甲乙各有 46 份最优解。甲有一份包含首行，乙一份也没有。两边 Greedy 顺序均以 S0、S3、S1、S2 开始。'],
+ ['列度上限为 4 · 乙',[[0,1,2],[0,3,4],[1,4,6],[7,8,9],[0,1,3],[0,5,7],[1,5,7],[2,3,8],[2,8,10],[2,8,11],[4,5,7],[4,5,9]],4,'只在 S2 和 S5 之间连做两次交换，所有行对交集和列度均保持一致。预算 4 时，Greedy 选了与甲相同的索引，覆盖从 10 降到 9。']
+];
+let demo, budget;
+function drawCurve(k){
+  budget=k;const {O,F,scores:g,rows,order,idx,wit,forced}=demo;
+  const top=Math.max(...O.map((v,i)=>v-g[i]),1);
+  $('chart').replaceChildren();
+  for(let i=1;i<=rows.length;i++){
+    const btn=document.createElement('button');btn.className='bar';
+    btn.setAttribute('aria-pressed',k===i);btn.setAttribute('aria-label','预算 '+i+'，首步损失 '+(O[i]-F[i])+'，后续损失 '+(F[i]-g[i]));
+    btn.innerHTML='<b>'+(O[i]-g[i])+'</b><span class="late" style="height:'+70*(F[i]-g[i])/top+'%"></span><span class="gap" style="height:'+70*(O[i]-F[i])/top+'%"></span><em>'+i+'</em>';
+    btn.onclick=()=>drawCurve(i);$('chart').append(btn);
+  }
+  $('cursor').innerHTML='<div class="row"><h2>预算 k = '+k+'</h2><span class="stamp '+(O[k]>g[k]?'bad':'')+'">'+(O[k]>F[k]?'首步不可恢复':O[k]>g[k]?'后续失效':'达到最优')+'</span></div>'+
+    '<div class="nums">'+strip([['O',O[k]],['O₁',F[k]],['G',g[k]],['少覆盖',O[k]-g[k],O[k]>g[k]]])+'</div>'+
+    '<div class="small">Greedy 顺序</div><div class="mono">'+names(order.slice(0,k))+'</div><p class="small">一组全局最优索引 '+fmt(idx(wit[k]))+'<br>一组强制首步最优索引 '+fmt(idx(forced[k]))+'</p>';
+  $('dec').disabled=k===1;$('inc').disabled=k===rows.length;
+  $('curveRows').innerHTML='<table><tr><th>k</th><th>O</th><th>O₁</th><th>G</th><th>选到的行</th><th>该行元素</th></tr>'+
+    order.map((x,i)=>'<tr class="'+(i+1===k?'changed':'')+'"><td>'+(i+1)+'</td><td>'+O[i+1]+'</td><td>'+F[i+1]+'</td><td>'+g[i+1]+'</td><td>S'+x+'</td><td>'+fmt(rows[x])+'</td></tr>').join('')+'</table>';
+}
+cases.forEach(([label],i)=>$('case').add(new Option(label,i)));
+$('case').onchange=()=>{const c=cases[+$('case').value];demo=solve(c[1]);$('caseNote').textContent=c[3];drawCurve(c[2])};
+$('case').onchange();
+$('dec').onclick=()=>drawCurve(budget-1);
+$('inc').onclick=()=>drawCurve(budget+1);
+
+function residuals(k,d,o,ell){
+  const r=[o,o-d];
+  while(r.length<=k){const v=r.at(-1);r.push(v-Math.max(Math.ceil(v/k),Math.ceil((v-ell)/(k-1))))}
+  return r;
+}
+function make(k,d,o,ell,goal){
+  const q=o-d-ell, n=Math.floor(q/(k-1)), a=seq(d);
+  let ptr=d,pad=0;
+  const groups=seq(k).map(i=>seq(!i?ell:n+Number(i<=q%(k-1))).map(()=>ptr++));
+  const originals=groups.map(g=>{
+    const extra=seq(d-g.length).map(i=>ell?(pad+i)%d:i);pad+=d-g.length;
+    return [...extra,...g].sort(ord);
+  });
+  const baits=[], finish=()=>[a,...baits,...originals];
+  if(goal===o-ell)return finish();
+  const largest=()=>groups.reduce((p,c)=>c.length>p.length?c:p,groups[0]);
+  for(let t=1;t<k-1;t++){
+    let before=groups.map(g=>g.slice()),current=largest().slice(),H=current.length,target=[];
+    for(let j=0;j<H;j++)target.push(largest().pop());
+    const old=current.filter(i=>!target.includes(i)).sort(ord),add=target.filter(i=>!current.includes(i)).sort(ord);
+    for(let j=0;j<old.length;j++){
+      current[current.indexOf(old[j])]=add[j];
+      const rest=before.map(g=>g.filter(i=>!current.includes(i)).length).sort(ord);
+      const score=o-rest.slice(0,t+1).reduce((s,v)=>s+v,0);
+      if(score===goal){baits.push([...a.slice(0,d-H),...current].sort(ord));return finish()}
+    }
+    baits.push([...a.slice(0,d-H),...target].sort(ord));
+  }
+  throw Error('目标终值尚未实现');
+}
+let exportData;
+function options(id,lo,hi,value){
+  const el=$(id);el.replaceChildren();
+  for(let i=lo;i<=hi;i++)el.add(new Option(i,i));
+  el.value=Math.max(lo,Math.min(hi,value));
+}
+function refresh(reset=false){
+  const get=(id,initial)=>reset?initial:+$(id).value;
+  if(reset){options('k',2,6,4);options('d',1,5,3)}
+  const k=+$('k').value,d=+$('d').value;
+  options('o',d,k*d,get('o',11));const o=+$('o').value;
+  options('ell',0,Math.floor((o-d)/k),get('ell',1));const ell=+$('ell').value;
+  const r=residuals(k,d,o,ell);
+  options('delta',ell,r[k],get('delta',2));const delta=+$('delta').value;
+  const rows=make(k,d,o,ell,o-delta),data=solve(rows);
+  if(data.O[k]!==o||data.F[k]!==o-ell||data.scores[k]!==o-delta)throw Error('独立枚举不一致');
+  exportData={schema_version:1,encoding:'elements',universe_size:o,k,sets:rows};
+  $('answer').textContent=(ell===r[k]?'最终损失只能为 '+ell:'从 '+ell+' 到 '+r[k]+' 的所有整数损失都可实现')+'。当前构造已由穷举核对。';
+  $('numbers').innerHTML=strip([['全局 O',o],['保留首步 O₁',o-ell],['终点 G',o-delta],['构造行数',rows.length]]);
+  $('traces').innerHTML='<p>Greedy　<span class="mono">'+names(data.order.slice(0,k))+'</span><br>各步最大可能余量　<span class="mono">'+r.slice(1).join(' → ')+'</span><br>当前实际余量　<span class="mono">'+data.scores.slice(1,k+1).map(x=>o-x).join(' → ')+'</span></p>';
+  const w=data.idx(data.wit[k]),f=data.idx(data.forced[k]);
+  $('witnessRows').innerHTML='<table><tr><th>行</th><th>集合</th><th>Greedy 步</th><th>最优见证</th><th>含 S0 见证</th></tr>'+
+    rows.map((v,i)=>'<tr><td>S'+i+'</td><td>'+fmt(v)+'</td><td>'+(data.order.indexOf(i)<k?data.order.indexOf(i)+1:'—')+'</td><td>'+(w.includes(i)?'✓':'—')+'</td><td>'+(f.includes(i)?'✓':'—')+'</td></tr>').join('')+'</table>';
+}
+['k','d','o','ell','delta'].forEach(id=>$(id).onchange=()=>refresh());
+$('defaults').onclick=()=>refresh(true);
+$('download').onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(exportData,null,2)],{type:'application/json'}));
+  link.download='coverage-witness.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+refresh(true);
+document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>{
+  pause();document.querySelectorAll('nav button').forEach((b,i)=>{
+    b.setAttribute('aria-pressed',b===btn);$('page'+i).hidden=b!==btn;
+  });
+});
+</script>
+</html>
