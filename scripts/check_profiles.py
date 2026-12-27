@@ -69,6 +69,7 @@ def extended_group(test_id: str) -> str | None:
 
 GROUPS = {'artifacts', 'cartography', 'routing', 'cli', 'generators', 'dashboard'}
 RESEARCH_MODULES = {
+    'r5': ('test_r5_mechanisms',),
     'r4': ('test_r4_prefix_bounds', 'test_r4_dual'),
     'r3_counterexamples': ('test_r3_counterexamples',),
     'counterexample_workflow': ('test_counterexample_workflow',),
@@ -83,6 +84,16 @@ RESEARCH_MODULES = {
 }
 # Producer, verifier, and shared helper ownership; tools need no fake second solver.
 ANALYSIS_OWNERS = {
+    'r5_degree_window.py': 'r5',
+    'validate_r5_degree_window.py': 'r5',
+    'r5_evidence.py': 'r5',
+    'r5_frontier.py': 'r5',
+    'r5_instances.py': 'r5',
+    'r5_projection.py': 'r5',
+    'r5_smt.py': 'r5',
+    'r5_structure.py': 'r5',
+    'r5_study.py': 'r5',
+    'validate_r5_mechanisms.py': 'r5',
     'r4_dual.py': 'r4',
     'r4_dual_core.py': 'r4',
     'r4_dual_io.py': 'r4',
@@ -196,6 +207,18 @@ def affected_groups(paths: list[str]) -> set[str]:
     return groups
 
 REQUIRED_RESEARCH = {
+    'r5': (
+        'test_r5_mechanisms.StructureTests.test_bounds_are_not_ordered_and_invalid_partitions_are_rejected',
+        'test_r5_mechanisms.StructureTests.test_degree_window_coloring_and_missing_realization',
+        'test_r5_mechanisms.StructureTests.test_regular_and_degree_four_boundary',
+        'test_r5_mechanisms.StructureTests.test_joint_frontier_realizes_each_integer_and_rejects_impossible_inputs',
+        'test_r5_mechanisms.StructureTests.test_critical_intersection_order_and_sharp_parity_pairs',
+        'test_r5_mechanisms.StructureTests.test_minimal_split_exhaustive_and_smt_domain',
+        'test_r5_mechanisms.StructureTests.test_oscillations_are_distinct',
+        'test_r5_mechanisms.StructureTests.test_projection_missing_state_and_witness_corruption',
+        'test_r5_mechanisms.StructureTests.test_r3_shape_and_no_universal_pair_oracle',
+        'test_r5_mechanisms.StructureTests.test_registered_pair_bound_and_all_small_uniform_systems',
+    ),
     'online_matching': (
         'test_online_matching_research.OnlineMatchingResearchTests.test_matching_policies_and_independent_trace_rejection',
         'test_online_matching_research.OnlineMatchingResearchTests.test_three_point_known_value_and_missing_future_rejected',
