@@ -19,7 +19,6 @@ from .benchmark import (
 )
 from .cartography import run_cartography
 from .config import load_config
-from .dashboard import serve_dashboard
 from .generators import adversarial_greedy_trap
 from .stressor_audit import (
     DEFAULT_INCIDENCE_RELATIVE_TOLERANCE,
@@ -450,6 +449,8 @@ def _dispatch(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             print(message, file=sys.stdout if matches else sys.stderr)
             return 0 if matches else 1
     elif command == "dashboard":
+        from .dashboard import serve_dashboard
+
         serve_dashboard(args.host, args.port)
     return 0
 

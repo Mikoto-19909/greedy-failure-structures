@@ -253,11 +253,5 @@ class PrepareReviewTests(unittest.TestCase):
         self.assertTrue((self.output / 'diff.patch').exists())
         self.assertFalse((self.output / 'review.md').exists())
 
-    def test_new_cases_are_selected_by_existing_core_profile(self):
-        import check
-        cases = list(unittest.defaultTestLoader.loadTestsFromTestCase(type(self)))
-        self.assertEqual(check.selected(cases, 'core'), cases)
-
-
 if __name__ == '__main__':
     unittest.main()

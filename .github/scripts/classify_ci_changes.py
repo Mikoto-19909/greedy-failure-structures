@@ -1,13 +1,16 @@
-"""Select docs only for a complete PR diff containing allowed plan documents."""
+"""Route a complete PR diff. Only a verified documentation change selects nothing."""
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
-import json
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from check_profiles import GROUPS, affected_groups
 
 
 _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
@@ -15,51 +18,52 @@ _HEADER = re.compile(
     rb":([0-7]{6}) ([0-7]{6}) ([0-9a-f]{40}|[0-9a-f]{64}) "
     rb"([0-9a-f]{40}|[0-9a-f]{64}) ([A-Z])\Z"
 )
-_REGULAR_MODES = {b"100644", b"100755"}
 
 
 def _allowed_document(path: str) -> bool:
-    parts = path.split("/")
-    return (path.endswith(".md") and all(part not in {"", ".", ".."} for part in parts)
-            and (len(parts) == 1 or parts[0] in {"docs", "analysis"}))
+    # README.md is package metadata. Some analysis designs are executable inputs.
+    if path in {"AGENTS.md", "CONTRIBUTING.md", "README.zh-CN.md", "SECURITY.md", "SUPPORT.md",
+                "analysis/acceleration_delivery.zh-CN.md", "analysis/historical_evidence.zh-CN.md"}:
+        return True
+    if path.startswith("docs/"):
+        return path.endswith(".md")
+    return path == "analysis/README.md" or bool(re.fullmatch(
+        r"analysis/[^/]+_(?:report|usage|proofs|theorem)(?:\.zh-CN)?\.md", path
+    ))
 
 
-def classify_diff(raw: bytes) -> str:
+def classify_diff(raw: bytes) -> set[str]:
     """Read complete NUL-delimited --raw --no-renames output conservatively."""
     if not raw or not raw.endswith(b"\0"):
-        return "full"
+        return set(GROUPS)
     fields = raw[:-1].split(b"\0")
     if len(fields) % 2:
-        return "full"
-    has_document = False
+        return set(GROUPS)
+    paths = []
     for index in range(0, len(fields), 2):
         header = _HEADER.fullmatch(fields[index])
-        if header is None or not fields[index + 1]:
-            return "full"
+        if header is None:
+            return set(GROUPS)
         old_mode, new_mode, old_oid, new_oid, status = header.groups()
-        if len(old_oid) != len(new_oid):
-            return "full"
-        old_missing = not old_oid.strip(b"0")
-        new_missing = not new_oid.strip(b"0")
-        if status == b"A":
-            valid = old_mode == b"000000" and old_missing and new_mode in _REGULAR_MODES and not new_missing
-        elif status == b"D":
-            valid = new_mode == b"000000" and new_missing and old_mode in _REGULAR_MODES and not old_missing
-        elif status == b"M":
-            valid = old_mode == new_mode and old_mode in _REGULAR_MODES and not old_missing and not new_missing
-        else:
-            return "full"
-        if not valid:
-            return "full"
+        # Renames include a deletion under --no-renames. Deleted sources may
+        # have consumers that can no longer be identified in the checkout.
+        added = status == b"A" and old_mode == b"000000" and not old_oid.strip(b"0")
+        changed = status == b"M" and old_mode == b"100644" and bool(old_oid.strip(b"0"))
+        if (not (added or changed) or new_mode != b"100644" or not new_oid.strip(b"0")
+                or len(old_oid) != len(new_oid) or old_oid == new_oid):
+            return set(GROUPS)
         try:
             path = fields[index + 1].decode("utf-8", errors="strict")
         except UnicodeDecodeError:
-            return "full"
-        if _allowed_document(path):
-            has_document = True
-        else:
-            return "full"
-    return "docs" if has_document else "full"
+            return set(GROUPS)
+        if "\\" in path or any(part in {"", ".", ".."} for part in path.split("/")):
+            return set(GROUPS)
+        if not _allowed_document(path):
+            paths.append(path)
+    if not paths:
+        return set()
+    selected = affected_groups(paths)
+    return selected if selected and selected <= GROUPS else set(GROUPS)
 
 
 def _git(repo: Path, *arguments: str) -> bytes:
@@ -107,45 +111,49 @@ def _pr_diff(repo: Path, event: object) -> bytes:
     )
 
 
-def classify_event(event_name: str, event_path: Path | None, repo: Path) -> tuple[str, str]:
-    if event_name != "pull_request":
-        return "full", "event requires complete checks"
-    if event_path is None:
-        return "full", "pull request event is unavailable"
+def classify_event(event_name: str, event_path: Path | None, repo: Path) -> set[str]:
+    if event_name != "pull_request" or event_path is None:
+        return set(GROUPS)
     try:
         event = json.loads(event_path.read_bytes())
-        profile = classify_diff(_pr_diff(repo, event))
+        return classify_diff(_pr_diff(repo, event))
     except (OSError, ValueError, TypeError, subprocess.SubprocessError):
-        return "full", "complete pull request diff is unavailable"
-    reason = "description documents only" if profile == "docs" else "changes require complete checks"
-    return profile, reason
+        return set(GROUPS)
 
 
-def write_profile_output(profile: object, output_path: Path) -> str:
-    """Only exact lowercase values may reach GitHub's case-insensitive consumer."""
-    canonical = profile if type(profile) is str and profile in ("docs", "full") else "full"
+def pr_groups() -> set[str]:
+    """Shared by the workflow classifier and scripts/check.py --ci."""
+    if os.environ.get("MAXCOVER_FORCE_FULL", "").lower() == "true":
+        return set(GROUPS)
+    event_path = os.environ.get("GITHUB_EVENT_PATH")
+    return classify_event(os.environ.get("GITHUB_EVENT_NAME", ""),
+                          Path(event_path) if event_path else None, Path.cwd())
+
+
+def write_profile_output(groups: set[str], output_path: Path) -> str:
+    """Publish fixed decisions only. Never interpolate changed paths into Actions."""
+    if type(groups) is not set or not groups <= GROUPS:
+        groups = set(GROUPS)
+    profile = "full" if groups == GROUPS else "targeted" if groups else "docs"
+    rust = "diagnostics" if "diagnostics" in groups else "contracts" if "rust" in groups else "skip"
+    research = "numerical" if groups & {"coverage", "accel"} else "scipy" if "matching" in groups else "stdlib"
     with output_path.open("a", encoding="utf-8", newline="\n") as output:
-        output.write(f"profile={canonical}\n")
-    return canonical
+        output.write(f"profile={profile}\nrust={rust}\nresearch={research}\n")
+    return profile
 
 
 def main() -> int:
-    event_path = os.environ.get("GITHUB_EVENT_PATH")
-    profile, reason = classify_event(
-        os.environ.get("GITHUB_EVENT_NAME", ""),
-        Path(event_path) if event_path else None,
-        Path.cwd(),
-    )
     destination = os.environ.get("GITHUB_OUTPUT")
     if not destination:
         print("CI classification output is unavailable", file=sys.stderr)
         return 1
     try:
-        canonical = write_profile_output(profile, Path(destination))
+        groups = pr_groups()
+        profile = write_profile_output(groups, Path(destination))
     except OSError:
         print("CI classification output could not be written", file=sys.stderr)
         return 1
-    print(f"CI profile: {canonical}; {reason}")
+    print(f"CI profile: {profile}, groups: {sorted(groups)}")
     return 0
 
 

@@ -1,9 +1,9 @@
-"""Local dashboard frontend for the maximum-coverage experiment engine.
+"""Local HTTP dashboard for Maximum Coverage and independent studies.
 
-The dashboard deliberately stays small and local.  It is a standard-library
-HTTP server that exposes the same configuration, benchmark, report, and replay
-functions as the command-line interface.  It does not add a database, a remote
-job queue, or a second implementation of the experiment logic.
+Maximum Coverage uses the CLI's experiment engine and a local job queue.
+SQLite stores a rebuildable result index. Separate SQLite databases
+preserve experiment annotations and archive flags across index rebuilds.
+Original CSV and JSON files remain the source of experiment results.
 """
 
 from __future__ import annotations

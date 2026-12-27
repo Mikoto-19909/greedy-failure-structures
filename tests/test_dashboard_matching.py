@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,6 +72,7 @@ class OnlineMatchingTests(unittest.TestCase):
 
     def test_library_skips_incomplete_runs_and_keeps_valid_runs_and_reports(self) -> None:
         before = self.service.library()
+        original_report = self.service.report("results")
         identifier = "local/20261008T092600000000Z-dev"
         folder = self.root / "results/online_matching" / identifier.split("/")[1]
         folder.mkdir(parents=True)
@@ -86,7 +88,7 @@ class OnlineMatchingTests(unittest.TestCase):
             with self.subTest(raw=raw):
                 listing = self.service.library()
                 self.assertEqual(listing, before)
-                self.assertIn("六分支继续研究结果", self.service.report("results")["text"])
+                self.assertEqual(self.service.report("results"), original_report)
         shutil.copyfile(self.study / "output" / DEV / "summary.json", folder / "summary.json")
         listing = self.service.library()
         local = next(r for r in listing["runs"] if r["id"] == identifier)
@@ -144,7 +146,8 @@ class OnlineMatchingTests(unittest.TestCase):
         self.assertEqual(payload, (self.study / "output" / EVAL / "metrics.csv").read_bytes())
         self.assertEqual(media, "text/csv; charset=utf-8")
         report = self.service.report("results")
-        self.assertIn("六分支继续研究结果", report["text"])
+        source = self.study / "extension_20260925/报告/六分支研究结果.md"
+        self.assertEqual(report["text"], source.read_text(encoding="utf-8"))
 
     def test_reports_expose_their_bundled_figures_as_original_png_bytes(self) -> None:
         expected = {
@@ -215,7 +218,8 @@ class OnlineMatchingTests(unittest.TestCase):
             connection.request("GET", "/online-matching")
             response = connection.getresponse()
             self.assertEqual(response.status, 200)
-            self.assertIn("有限改派在线匹配", response.read().decode())
+            self.assertEqual(response.headers.get_content_type(), "text/html")
+            self.assertEqual(response.read(), (ROOT / "src/maxcover/dashboard_ui/online-matching.html").read_bytes())
             connection.request("GET", "/api/online-matching/detail?run=saved/" + EVAL)
             response = connection.getresponse()
             self.assertEqual(response.status, 200)
@@ -248,11 +252,17 @@ class OnlineMatchingTests(unittest.TestCase):
             response = connection.getresponse()
             self.assertEqual(response.status, 400)
             response.read()
-            connection.request("POST", "/api/online-matching/run", '{"split":"dev"}',
-                               {"Content-Type": "application/json", "Origin": "https://example.com"})
-            response = connection.getresponse()
-            self.assertEqual(response.status, 403)
-            response.read()
+            # The server must reject the headers before reading a body. Sending
+            # a late body after rejection can reset the connection on Windows.
+            with patch.object(service.online_matching, "run") as dispatch:
+                connection.request("POST", "/api/online-matching/run", headers={
+                    "Content-Type": "application/json", "Origin": "https://example.com",
+                    "Content-Length": str(len(b'{"split":"dev"}')),
+                })
+                response = connection.getresponse()
+                self.assertEqual(response.status, 403)
+                response.read()
+                dispatch.assert_not_called()
         finally:
             connection.close()
             server.shutdown()

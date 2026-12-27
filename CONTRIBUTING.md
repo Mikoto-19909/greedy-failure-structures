@@ -59,28 +59,32 @@ reference status, sample pairing, and the arithmetic behind reported results.
 
 ## Verification
 
-Use relevant existing tests while developing. The daily check runs core tests,
-required research verification and mypy:
+The daily check runs shared tests, small Pilot and R1 checks, and mypy. Add
+the affected profile when working on a study or feature. For example:
 
 ```console
 python scripts/check.py
+python scripts/check.py --profile core r5
+python scripts/check.py --profile dashboard --tests-only
 ```
 
 R2/R3 reference configurations live in their published snapshots rather than the
-source tree. When research tests are selected, the check entry restores missing
-local copies from the original merged commit, without network access or overwriting existing files; `--list`
-does not restore files. Use a complete clone with that history. Before direct
-unittest discovery or research commands in a fresh clone, restore the missing
-configs explicitly (do not overwrite an existing local config):
+source tree. Only tests using those inputs restore missing local copies from
+the original merged commit. This needs that Git history, uses no network and
+preserves existing files. Core, R5, online matching and `--list` need no such
+restore. Before direct full unittest discovery or research commands requiring
+both inputs in a fresh clone, restore missing configs only:
 
 ```console
 git restore --source=cef5b92954571423b10a0c3b56947a4b26400d3c --worktree -- analysis/r2_f2_config.json analysis/r3_confirmation_config.json
 ```
 
-Install check dependencies with `pip install -e ".[typecheck,fast-verification]" scipy==1.18.1`.
+For daily checks install `pip install -e ".[typecheck]"`. For all research groups
+use `pip install -e ".[typecheck,fast-verification]" scipy==1.18.1` on Python 3.12.
 Before merging changes to the check system, run `python scripts/check.py --profile full`
-and obtain an independent review with valid and invalid inputs. All new tests default
-to core; required research verification must execute, never silently skip.
+and obtain an independent review with valid and invalid inputs. New tests inherit
+their module's scope. Unknown test modules run conservatively in core. Selected
+research checks must execute successfully. Use `--profile research` for all studies.
 See [checks and evidence](docs/checks_and_evidence.zh-CN.md) for profiles, CI routing,
 independent definition review and evidence freezing. Add a focused
 regression test for a bug fix. For runner changes, exercise a fresh run and resume;

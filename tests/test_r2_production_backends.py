@@ -2,6 +2,8 @@
 import copy
 import itertools
 import json
+import multiprocessing
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -21,17 +23,22 @@ from validate_r2_budget_grid import reference, verify_summaries
 from validate_r2_budget_grid_fast import verify_graph
 
 
+def _owner_without_compilation(connection, cache_dir):
+    # Spawn imports a fresh module. Stub only cache setup inside the child.
+    import r2_cuda_backend as cuda
+    with patch.object(cuda, 'initialize_worker', return_value=None):
+        cuda._owner_main(connection, cache_dir)
+
+
 def _slow_owner_task(marker):
-    Path(marker).write_text('started')
+    pid = Path(marker).with_suffix('.pid')
+    pid.write_text(str(os.getpid()), encoding='ascii')
+    pid.replace(marker)
     time.sleep(3)
     return None
 
 
 class ProductionBackendTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        (ROOT/'results').mkdir(exist_ok=True)
-
     def tearDown(self):
         backends._numba_backend.cache_clear()
 
@@ -207,8 +214,8 @@ class ProductionBackendTests(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
 
     def test_cuda_owner_is_terminated_when_budget_expires(self):
-        from r2_cuda_backend import computed_cuda_results
-        with tempfile.TemporaryDirectory(dir=ROOT/'results') as tmp:
+        import r2_cuda_backend as cuda
+        with tempfile.TemporaryDirectory(prefix='模拟-') as tmp:
             marker=Path(tmp)/'started'
             class Budget:
                 raised_at=None
@@ -217,10 +224,14 @@ class ProductionBackendTests(unittest.TestCase):
                         self.raised_at=time.perf_counter()
                         raise RuntimeError('test budget exhausted')
             budget=Budget()
-            with self.assertRaisesRegex(RuntimeError,'budget exhausted'):
-                list(computed_cuda_results(_slow_owner_task,[(str(marker),)],budget,tmp))
+            with patch.object(cuda, '_owner_main', _owner_without_compilation), \
+                    self.assertRaisesRegex(RuntimeError, 'budget exhausted'):
+                list(cuda.computed_cuda_results(_slow_owner_task, [(str(marker),)], budget, tmp))
             self.assertIsNotNone(budget.raised_at)
             self.assertLess(time.perf_counter()-budget.raised_at,1.5)
+            pid = int(marker.read_text(encoding='ascii'))
+            self.assertNotEqual(pid, os.getpid())
+            self.assertNotIn(pid, [p.pid for p in multiprocessing.active_children()])
 
 
 if __name__=='__main__':

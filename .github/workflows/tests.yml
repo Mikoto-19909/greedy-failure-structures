@@ -15,9 +15,11 @@ env:
 jobs:
   detect:
     name: classify changes (tests)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       profile: ${{ steps.classify.outputs.profile }}
+      research: ${{ steps.classify.outputs.research }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -49,6 +51,8 @@ jobs:
           python-version: "3.12"
       - name: Core and affected extensions
         if: ${{ github.event_name == 'pull_request' && (needs.detect.result != 'success' || needs.detect.outputs.profile != 'docs') }}
+        env:
+          MAXCOVER_FORCE_FULL: ${{ needs.detect.result != 'success' || needs.detect.outputs.profile != 'targeted' }}
         run: |
           python scripts/check.py --profile core --ci --omit-research --tests-only
       - name: Full regression
@@ -86,10 +90,12 @@ jobs:
         if: ${{ needs.detect.result != 'success' || needs.detect.outputs.profile != 'docs' }}
         with:
           python-version: "3.12"
-      - name: Spawn, CSV, paths and CLI
+      - name: Spawn, CSV, paths, CLI and affected Windows features
         if: ${{ needs.detect.result != 'success' || needs.detect.outputs.profile != 'docs' }}
+        env:
+          MAXCOVER_FORCE_FULL: ${{ needs.detect.result != 'success' || needs.detect.outputs.profile != 'targeted' }}
         run: |
-          python scripts/check.py --profile platform --tests-only
+          python scripts/check.py --profile platform --tests-only ${{ github.event_name == 'pull_request' && '--ci' || '' }}
   research:
     name: research verification
     needs: detect
@@ -109,14 +115,22 @@ jobs:
         if: ${{ needs.detect.result != 'success' || needs.detect.outputs.profile != 'docs' }}
         with:
           python-version: "3.12"
-      - name: Install research dependency
-        if: ${{ needs.detect.result != 'success' || needs.detect.outputs.profile != 'docs' }}
+      - name: Install numerical dependencies for the selected research
+        if: ${{ needs.detect.result != 'success' || (needs.detect.outputs.profile != 'docs' && (needs.detect.outputs.profile != 'targeted' || needs.detect.outputs.research != 'stdlib')) }}
+        env:
+          MATCHING_ONLY: ${{ needs.detect.result == 'success' && needs.detect.outputs.profile == 'targeted' && needs.detect.outputs.research == 'scipy' }}
         run: |
-          python -m pip install -e ".[fast-verification]" scipy==1.18.1
+          if [[ "$MATCHING_ONLY" == "true" ]]; then
+            python -m pip install numpy==2.3.5 scipy==1.18.1
+          else
+            python -m pip install -e ".[fast-verification]" scipy==1.18.1
+          fi
       - name: Independent recomputation and rejection scenarios
         if: ${{ needs.detect.result != 'success' || needs.detect.outputs.profile != 'docs' }}
+        env:
+          MAXCOVER_FORCE_FULL: ${{ needs.detect.result != 'success' || needs.detect.outputs.profile != 'targeted' }}
         run: |
-          python scripts/check.py --profile research --tests-only
+          python scripts/check.py --profile research --tests-only ${{ github.event_name == 'pull_request' && '--ci' || '' }}
   static-types:
     name: static type check
     needs: detect
