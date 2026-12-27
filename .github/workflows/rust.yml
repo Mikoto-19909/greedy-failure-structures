@@ -10,8 +10,26 @@ concurrency:
   group: rust-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  detect:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.classify.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+      - id: classify
+        run: python .github/scripts/classify_ci_changes.py
   native-contracts:
     name: Rust contracts (${{ matrix.os }})
+    needs: detect
+    # Main, manual dispatch, and any missing decision run both builds.
+    if: ${{ !cancelled() && (needs.detect.result != 'success' || needs.detect.outputs.rust != 'skip') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -23,6 +41,7 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
       PYO3_PYTHON: python
       RUSTUP_TOOLCHAIN: "1.95.0"
+      DIAGNOSTICS: ${{ needs.detect.result != 'success' || needs.detect.outputs.rust != 'contracts' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -45,12 +64,17 @@ jobs:
       - name: Execute native parity and rejection tests without skips
         run: python scripts/check_rust.py
       - name: Build profiling diagnostics
+        if: env.DIAGNOSTICS == 'true'
         run: python -m maturin build --release --locked --manifest-path experiments/rust_profile/Cargo.toml --out diagnostic-wheels
       - name: Install profiling diagnostics
+        if: env.DIAGNOSTICS == 'true'
         run: python -c "import glob,subprocess,sys; subprocess.check_call([sys.executable,'-m','pip','install','--no-deps',*glob.glob('diagnostic-wheels/*.whl')])"
       - name: Check diagnostic formatting
+        if: env.DIAGNOSTICS == 'true'
         run: cargo fmt --manifest-path experiments/rust_profile/Cargo.toml --check
       - name: Check diagnostic static warnings
+        if: env.DIAGNOSTICS == 'true'
         run: cargo clippy --manifest-path experiments/rust_profile/Cargo.toml --locked -- -D warnings
       - name: Verify diagnostic controls without performance claims
+        if: env.DIAGNOSTICS == 'true'
         run: python scripts/profile_rust.py --verify-only

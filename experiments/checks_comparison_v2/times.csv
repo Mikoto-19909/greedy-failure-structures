@@ -1,0 +1,52 @@
+phase,local_start,run,seconds,exit,tests,skipped,command
+diagnostic,2026-12-27T13:48:46,base-environment,0.32571,0,,0,one-off probe
+diagnostic,2026-12-27T13:48:46,base-startup0,0.056029,0,,0,python -c pass
+diagnostic,2026-12-27T13:48:46,base-startup1,0.033684,0,,0,python -c pass
+diagnostic,2026-12-27T13:48:46,base-startup2,0.034935,0,,0,python -c pass
+diagnostic,2026-12-27T13:48:46,base-restore,0.160515,0,,0,one-off probe
+diagnostic,2026-12-27T13:48:46,base-discovery,1.072388,0,,0,python scripts/check.py --list
+diagnostic,2026-12-27T13:48:48,base-r5list,1.03632,0,,0,python scripts/check.py --profile research --list
+diagnostic,2026-12-27T13:48:49,base-default,336.048633,0,741,5,python scripts/check.py
+diagnostic,2026-12-27T13:54:25,base-full,367.877181,0,800,5,python scripts/check.py --profile full (instrumented)
+diagnostic,2026-12-27T14:00:33,base-research,74.420842,0,196,0,python scripts/check.py --profile research --tests-only
+diagnostic,2026-12-27T14:01:47,base-mypy,0.272055,0,,0,python -m mypy
+diagnostic,2026-12-27T14:02:34,base-allids,0.920635,0,,0,python scripts/check.py --profile full --list
+diagnostic,2026-12-27T14:02:35,base-r5,3.264062,0,10,0,python -m unittest discover -s tests -p test_r5_mechanisms.py -v
+diagnostic,2026-12-27T14:02:38,base-matching,32.915805,0,30,0,python -m unittest discover -s tests -p test_online_matching_research.py -v
+diagnostic,2026-12-27T14:03:11,base-accel,4.681731,0,7,0,python -m unittest discover -s tests -p test_r2_production_backends.py -v
+diagnostic,2026-12-27T14:03:15,base-check-discovery,0.934354,0,,0,one-off probe
+diagnostic,2026-12-27T14:06:19,stage1-all-research,129.73943,0,507,0,python scripts/check.py --profile core research
+diagnostic,2026-12-27T14:08:29,stage1-review,88.309229,0,29,1,python scripts/check.py --profile review --tests-only
+diagnostic,2026-12-27T14:10:11,dev-checks,19.662565,0,35,0,python scripts/check.py --profile checks --tests-only
+diagnostic,2026-12-27T14:10:31,dev-r5,3.366676,0,10,0,python -S scripts/check.py --profile r5 --tests-only
+diagnostic,2026-12-27T14:10:34,dev-rust,3.931136,0,24,0,python scripts/check.py --profile rust --tests-only
+diagnostic,2026-12-27T14:10:38,dev-core-stdlib,50.041723,0,355,0,python -S scripts/check.py --profile core --tests-only
+diagnostic,2026-12-27T14:11:28,dev-rust-direct,3.580029,0,24,0,python scripts/check_rust.py
+warmup,2026-12-27T14:13:36,pair0-base,293.570489,0,741,5,python scripts/check.py
+warmup,2026-12-27T14:18:29,pair0-next,48.029236,0,355,0,python scripts/check.py
+measured,2026-12-27T14:19:17,pair1-next,47.546621,0,355,0,python scripts/check.py
+measured,2026-12-27T14:20:05,pair1-base,295.722858,0,741,5,python scripts/check.py
+measured,2026-12-27T14:25:01,pair2-base,287.582125,0,741,5,python scripts/check.py
+measured,2026-12-27T14:29:48,pair2-next,45.222179,0,355,0,python scripts/check.py
+measured,2026-12-27T14:30:33,pair3-next,45.955527,0,355,0,python scripts/check.py
+measured,2026-12-27T14:31:19,pair3-base,282.534553,0,741,5,python scripts/check.py
+diagnostic,2026-12-27T14:36:15,evidence-read,2.071123,0,,0,one-off probe
+diagnostic,2026-12-27T14:36:17,final-allids,0.970897,0,,0,python scripts/check.py --profile full --list
+diagnostic,2026-12-27T14:36:18,final-researchids,0.534471,0,,0,python scripts/check.py --profile research --list
+diagnostic,2026-12-27T14:36:19,final-dailyids,0.516962,0,,0,python scripts/check.py --profile core --list
+diagnostic,2026-12-27T14:36:19,final-r5ids,0.351852,0,,0,python scripts/check.py --profile r5 --list
+diagnostic,2026-12-27T14:36:20,final-matchingids,0.185236,0,,0,python scripts/check.py --profile matching --list
+diagnostic,2026-12-27T14:36:20,final-coverageids,0.529618,0,,0,python scripts/check.py --profile coverage --list
+diagnostic,2026-12-27T14:36:20,final-accelids,0.378946,0,,0,python scripts/check.py --profile accel --list
+diagnostic,2026-12-27T14:36:21,final-nonresearch,1.023703,0,,0,python scripts/check.py --profile full --omit-research --list
+diagnostic,2026-12-27T14:36:22,final-discovery,0.573628,0,,0,one-off probe
+diagnostic,2026-12-27T14:36:22,final-default,49.513442,0,355,0,python scripts/check.py
+diagnostic,2026-12-27T14:37:12,final-research,71.330128,0,196,0,python scripts/check.py --profile research --tests-only
+diagnostic,2026-12-27T14:38:23,final-full,324.265501,0,802,5,python scripts/check.py --profile full
+diagnostic,2026-12-27T14:43:48,final-mypy,0.359387,0,,0,python -m mypy
+diagnostic,2026-12-27T14:47:35,accepted-default,46.931617,0,355,0,python scripts/check.py
+diagnostic,2026-12-27T14:48:22,accepted-full,324.530774,1,802,5,python scripts/check.py --profile full
+diagnostic,2026-12-27T14:54:19,local-post-comparison,1.43372,0,,0,one-off probe
+diagnostic,2026-12-27T14:54:20,recheck-http,1.080801,0,1,0,python -m unittest discover -s tests -p test_dashboard_matching.py -k http_page_reads -v
+diagnostic,2026-12-27T14:54:48,http-repaired,2.178382,0,11,1,python -m unittest discover -s tests -p test_dashboard_matching.py -v
+diagnostic,2026-12-27T14:54:50,repaired-full,325.671334,0,802,5,python scripts/check.py --profile full

@@ -1,5 +1,4 @@
 """Selection must preserve new tests and reject missing scientific coverage."""
-import importlib.util
 import io
 from pathlib import Path
 import subprocess
@@ -11,7 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import check
-from check_profiles import RESEARCH_OWNERS, GROUPS, RESEARCH_MODULES, REQUIRED_RESEARCH, OPTIONAL_CASES, affected_groups, extended_group
+from check_profiles import RESEARCH_OWNERS, GROUPS, RESEARCH_MODULES, REQUIRED_RESEARCH, OPTIONAL_CASES, affected_groups
 
 class NamedCase:
     def __init__(self, name): self.name = name
@@ -59,23 +58,52 @@ class CheckProfilesTests(unittest.TestCase):
                 self.assertEqual(first.read_bytes(), b'locally modified; must not be overwritten\n')
                 self.assertEqual(git('status', '--porcelain'), '')
 
-    def test_new_research_tests_enter_core_without_allowlisting(self):
-        for module in ('test_r4', 'test_cartography', 'test_cli_e2e', 'test_fault_injection'):
-            case = NamedCase(f'{module}.FutureTests.test_dual_rejection')
-            self.assertIsNone(extended_group(case.id()))
-            self.assertEqual(check.selected([case], 'core'), [case])
+    def test_module_growth_and_unknown_fallback(self):
+        dashboard = {f'test_dashboard_view_{i}' for i in range(100)}
+        modules = dashboard | {'test_unclassified', 'test_review_local', 'test_online_matching_research'}
+        daily, _ = check.choose_modules(modules, {'core'})
+        self.assertIn('test_unclassified', daily)
+        self.assertFalse(daily & (modules - {'test_unclassified'}))
+        self.assertEqual(check.choose_modules(modules, {'dashboard'})[0], dashboard)
+        with patch.dict(RESEARCH_MODULES, {'new_study': ('test_new_study',)}):
+            self.assertNotIn('test_new_study', check.choose_modules({'test_new_study'}, {'core'})[0])
+            self.assertNotIn('test_new_study', check.choose_modules({'test_new_study'}, {'r5'})[0])
 
-    def test_full_retains_every_case_and_affected_groups_promote_extensions(self):
-        cases = [NamedCase('test_fault_injection.FaultInjectionGateTests.test_gap_tamper_is_rejected'), NamedCase('test_new.T.test_x')]
-        self.assertEqual(check.selected(cases, 'full'), cases)
-        self.assertEqual(check.selected(cases, 'core'), cases[1:])
-        self.assertEqual(check.selected(cases, 'core', {'artifacts'}), cases)
+    def test_unrelated_import_failure_is_local_but_selected_failure_surfaces(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sys, 'path', sys.path.copy()):
+            directory = Path(tmp) / 'tests'
+            directory.mkdir()
+            (directory/'test_dashboard_broken.py').write_text('raise ImportError("broken plugin")')
+            (directory/'test_tiny.py').write_text(
+                'import unittest\nclass T(unittest.TestCase):\n    def test_good(self): pass\n')
+            try:
+                self.assertEqual(len(check.load_cases(Path(tmp), {'test_tiny'})), 1)
+                with self.assertRaisesRegex(ValueError, 'broken plugin'):
+                    check.load_cases(Path(tmp), {'test_dashboard_broken'})
+            finally:
+                sys.modules.pop('test_tiny', None)
 
-    def test_dependency_fallback_and_changed_extension(self):
-        self.assertEqual(affected_groups(['src/maxcover/model.py']), GROUPS)
-        self.assertIn('cartography', affected_groups(['tests/test_cartography.py']))
-        self.assertIn('generators', affected_groups(['src/maxcover/_generators_random.py']))
-        self.assertEqual(affected_groups(['analysis/r1c_confirmation.py']), set())
+    def test_shared_fallback_and_mixed_changes(self):
+        for path in ('src/maxcover/model.py', 'src/maxcover/algorithms.py', 'scripts/check.py',
+                     'src/maxcover/_contract_csv.py', 'unknown.py'):
+            self.assertEqual(affected_groups([path]), GROUPS)
+        mixed = affected_groups(['analysis/r5_structure.py', 'scripts/review_local.py'])
+        self.assertEqual(mixed, {'shared', 'r5', 'review'})
+        self.assertTrue({'coverage', 'r5', 'accel'} <= affected_groups(['analysis/r2_design.py']))
+        self.assertTrue({'coverage', 'r5'} <= affected_groups(['analysis/r3_counterexamples.py']))
+        self.assertNotIn('rust', affected_groups(['src/maxcover/dashboard_ui/app.js']))
+
+    def test_scoped_verification_rejects_missing_or_misplaced_tests(self):
+        cases = [NamedCase(name) for name in REQUIRED_RESEARCH['r5']]
+        check.validate_research_registration(ROOT, cases, {'r5'})
+        with self.assertRaises(ValueError):
+            check.validate_research_registration(ROOT, cases[1:], {'r5'})
+        with patch.dict(RESEARCH_MODULES, {'r5': ('test_online_matching_research',)}):
+            with self.assertRaises(ValueError):
+                check.validate_research_registration(ROOT, cases, {'r5'})
+        with patch.dict(RESEARCH_MODULES, {'online_matching': RESEARCH_MODULES['r5']}):
+            with self.assertRaisesRegex(ValueError, 'duplicate'):
+                check.validate_research_registration(ROOT, cases)
 
     def test_missing_research_registration_and_missing_tests_fail(self):
         cases = [NamedCase(name) for names in REQUIRED_RESEARCH.values() for name in names]

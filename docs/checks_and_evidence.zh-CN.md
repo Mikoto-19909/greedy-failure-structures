@@ -1,57 +1,66 @@
 # 日常检查、研究验证与证据冻结
 
-日常开发使用核心测试和研究验证；完整跨平台回归在 main 更新或手动运行时执行。
-测试分层改变执行频率，不缩小随机样本，也不改变算法、CSV、身份和续跑契约。
+单独运行 `python scripts/check.py` 检查共享算法、配置、数据契约、续跑、Pilot 和 R1 的小型验证，最后运行 mypy。
+修改某个专题时把它加到命令中。默认通过只代表上述范围通过。
 
 ## 本地入口
 
-默认研究检查使用 Python 3.12 或更高版本（SciPy 1.18.1 要求至少 3.12），
-CI 的研究任务固定为 Python 3.12。基础算法与非研究回归继续覆盖 Python 3.11。
+```console
+python -m pip install -e ".[typecheck]"
+python scripts/check.py
+python scripts/check.py --profile core r5
+python scripts/check.py --profile matching --list
+python scripts/check.py --profile dashboard --tests-only
+```
+
+`--list` 只加载所选测试并列出名称，不执行测试或恢复文件。
+`--tests-only` 省去全源码 mypy，适合单独运行研究验证。测试失败、导入失败或所选的必需验证被跳过均不能算作通过。
+
+| 要验证的范围 | `--profile` 参数 | 使用条件 |
+|---|---|---|
+| 共享基础与小型参考算例 | `core` | 默认。仅测试可用标准库。含 Python 在原生扩展缺失时的行为 |
+| 数学结构与界 | `r5` | 标准库小例使用 R3、R4 的部分函数，不依赖历史配置或 GPU |
+| 最大覆盖常规研究，含 R5 | `coverage` | R2、R3、R4 共享实现与输入，保留联合验证。安装数值依赖 |
+| 有限改派在线匹配 | `matching` | NumPy 2.3.5、SciPy 1.18.1。只跑小型已知答案与损坏输入 |
+| R2 加速与进程管理 | `accel` | 包含 Numba 编译、恢复和无卡进程清退，不执行真实 GPU |
+| 全部研究 | `research` | 合并 coverage、matching、accel，核查全部活跃脚本归属 |
+| 产品、工具、扩展回归 | `dashboard`、`review`、`checks`、`extended` | 分别覆盖界面服务与比较、审查工具、检查与冻结工具、CLI 端到端及输出校验等 |
+| Windows 兼容性 | `platform` | 进程、路径、CSV 与 CLI |
+| 全量发现与回归 | `full` | 全部研究依赖，允许已有的平台和可选依赖条件跳过 |
+
+完整研究环境和回归命令如下，CI 研究任务使用 Python 3.12。基础非研究回归仍覆盖 Python 3.11。
 
 ```console
 python -m pip install -e ".[typecheck,fast-verification]" scipy==1.18.1
-python scripts/check.py
-python scripts/check.py --profile core --list
 python scripts/check.py --profile research --tests-only
-python scripts/check.py --profile platform --tests-only
 python scripts/check.py --profile full
 ```
 
-默认命令执行核心（包含研究验证）和 mypy；`--tests-only` 仅省略 mypy。
-`--profile full` 执行所有发现的测试，原 `python -m unittest discover -s tests -v`
-仍可使用，但干净克隆须先按 [CONTRIBUTING](../CONTRIBUTING.md#verification) 恢复缺失的
-R2/R3 配置；`scripts/check.py` 在选中研究测试时，以及 `project.ps1 test` / `test-fast`
-会自动准备缺失配置，保留已有文件。完整测试允许已声明的可选依赖跳过；必需研究验证的跳过会导致检查失败。
-在独立的可选依赖环境安装 `.[oracle]` 和 `matplotlib==3.11.1` 后，
-运行 `python scripts/check.py --profile optional --tests-only`，两项真实求解/绘图验证都必须成功。
-默认检查环境固定 NumPy 2.3.5，避免新版依赖类型声明与 Python 3.11 类型目标冲突；
-OR-Tools 自身类型声明与现有兼容调用有差异，因此可选运行环境与 mypy 环境分开，
-不放宽源码类型检查。
+仅 R4 DUAL 的预检需要从旧提交恢复缺失的 R2 配置。R2 的跨研究汇总检查和 R3 确认检查使用 R3 配置。
+恢复不联网，不覆盖已有输入。若浅克隆缺旧提交，按[贡献指南](../CONTRIBUTING.md#verification)准备缺失配置。
+直接调用 unittest 前需自行准备相应输入。`project.ps1 test` 与 `test-fast` 保留原有全量入口和配置准备方式。
 
-新测试默认进入核心，只有 `scripts/check_profiles.py` 中明确列出的场景属于扩展。
-不要通过改测试名或合并多个方法来制造测试数量下降。所有研究入口的计算验证归入
-必需研究检查；工具脚本明确登记为工具或归属已有研究，文件存在性不等于验证正确。
-登记覆盖 `analysis/` 与在线匹配独立研究目录的活跃脚本。独立研究的 `output/` 快照和本地 `evidence/` 文献不作为活跃入口。
-在线匹配回归采用小型已知答案和损坏产物检查，不重跑已完成的正式批次。
+安装原生扩展后用 `python scripts/check_rust.py` 验证实际可用性与等价性。
+`--profile rust` 单独选择 Python 侧的原生相关测试。真实显卡使用 `--profile cuda --tests-only`，
+需要 CUDA、CuPy、可用设备以及适合编译缓存的 ASCII 路径。无卡的进程清退测试只替代缓存初始化。
+在独立环境安装 `.[oracle]` 和 `matplotlib==3.11.1` 后运行 `--profile optional --tests-only`，要求求解与绘图都成功。
 
-CI 在 Ubuntu 核心检查中用 `--ci` 从完整 PR 差异选择相关扩展。共享数据契约、
-未知源码或无法读取差异时运行全部扩展；仍只运行一个 Ubuntu 环境。
-CI 可使用 `--omit-research` 避免与独立的必需研究任务重复；本地默认命令不能省略
-研究验证后仍宣称默认检查已完成。
+## 测试归属与远端执行范围
 
-## 远端执行范围
+新测试继承模块归属，未知测试模块保守进入核心。将新功能放在相应模块中，避免把耗时的专项测试放入共享模块。
+[分组定义](../scripts/check_profiles.py)复用研究入口和辅助脚本的归属。完整研究与完整回归检查
+`analysis/` 及在线匹配的活跃脚本，排除独立研究的 `output/` 和 `evidence/` 快照。
+专项只检查所选组。共享输入、算法或验证代码有变化时扩大检查范围。
 
-代码 PR 的必需状态为 `unit tests (ubuntu-latest, Python 3.12)`、
-`platform tests (windows-latest, Python 3.12)`、`research verification`、
-`static type check`。必须先确认状态实际出现且检查通过，再将新状态加入远端规则。
+PR 按共同祖先至 head 的完整差异合并范围。保留原有四项状态
+`unit tests (ubuntu-latest, Python 3.12)`、`platform tests (windows-latest, Python 3.12)`、
+`research verification` 与 `static type check`。Ubuntu 单测通过 `--omit-research` 避免重复执行研究任务。
+请勿用该选项代替研究验证。
 
-仅根目录说明 Markdown、docs 下 Markdown 和 analysis 下报告 Markdown 可免跑；
-夹具、源码、配置、数据和特殊文件模式不免跑。检查仍报告免跑原因。
-必须使用整个 PR 的共同祖先到 head 的差异；分类失败时执行检查。
-
-main 和手动运行执行六格非研究测试（Ubuntu/Windows × Python 3.11/3.12/3.13），
-研究验证单独实际运行一次，另有真实求解器/绘图环境和跨环境数据比较。
-精简后的 PR 不再为同一份 quick/Lazy Greedy 数据单独创建双平台 smoke 任务。
+- 仅新增或修改[允许的普通说明文档](../.github/scripts/classify_ci_changes.py)时，状态说明免跑理由。打包读取的 README、实验设计、匹配协议、配置和夹具均不能靠 Markdown 后缀获得豁免。
+- R5 单独验证。在线匹配变更同时检查其 Dashboard 接口。Dashboard 和审查工具变更在 Linux 与 Windows 上覆盖对应专项。修改 `tests/*_browser.cjs` 会选中界面的 Python 回归，浏览器脚本本身仍需单独运行。
+- 共享代码、检查系统、未知改动、删除、重命名、异常差异或历史不完整时保守扩大范围。Rust 双平台构建区分契约检查与额外性能诊断。
+- main 和手动运行保留六格非研究测试与复现矩阵（Ubuntu、Windows 各 Python 3.11、3.12、3.13），另跑完整研究、静态类型、真实可选求解与绘图，以及双平台 Rust 验证。
 
 ## 研究定义与独立复核
 
@@ -92,4 +101,4 @@ publish 正常推送后重新读取远端提交，并从远端获取证据树核
 单文件超过 50 MiB 会失败，必须另行选择经过确认的存储方法，不会静默漏掉大文件。
 Git 的对象完整性保护不能代替独立数值验证；源码 tag 也不会保存被忽略的数据。
 
-实测验收与复现方法见 [默认检查加速验收](checks_comparison.zh-CN.md)。
+日常命令的前后对照见[第二轮精简结果](checks_round2.zh-CN.md)。9 月原流程的历史比较见[第一次检查分层](checks_comparison.zh-CN.md)。
