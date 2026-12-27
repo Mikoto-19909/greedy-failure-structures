@@ -27,3 +27,16 @@ no separate review ledger or hash record is required.
 Keep one writer per shared file. Run long checks asynchronously when possible
 and confirm their completion before relying on them. Stop when the requested
 acceptance conditions are met.
+
+## Infrastructure decisions
+
+These principles guide design and maintenance without adding gates or paperwork.
+
+- **Research value.** Consider what errors a new check would catch that existing
+  checks miss. Judge long-term upkeep by observed benefits such as errors caught,
+  time saved, experiments enabled, or insights gained.
+- **Scope.** Keep feature-specific costs with the workflows that use or develop
+  the feature. Reserve universal requirements for risks to research correctness
+  across all workflows.
+- **Growth.** Would we keep this rule if the project grew tenfold and every
+  agent followed it consistently? If not, reconsider its scope and lifespan.
